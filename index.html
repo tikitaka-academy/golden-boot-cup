@@ -794,10 +794,10 @@ function certsView(){
   return back + `<div class="panel">
     <div class="bar"><img src="${IMG[t.logo]}" alt=""><div><div class="t">${esc(i.team)}</div><div class="s">${t.name} · ${esc(i.code)}</div></div></div>
     ${!ok ? `<div class="msg ${i.status==="مرفوض"?"e":"w"}">${i.status==="مرفوض" ? "طلب التسجيل ده اترفض. كلّم الإدارة على واتساب." : "الإدارة لسه بتراجع التحويل. أول ما يتأكد هتقدر ترفع الشهادات من هنا."}</div>` :
-      `<div class="note" style="margin-top:0">ارفع صورة واضحة لشهادة ميلاد كل ${t.girls?"لاعبة":"لاعب"}. اترفع منهم <b>${i.done.length} من ${i.players.length}</b>.</div>
+      `<div class="note" style="margin-top:0">جنب اسم كل ${t.girls?"لاعبة":"لاعب"} ارفع صورة واضحة لشهادة الميلاد بتاعته${t.girls?"ا":""} (الورقية أو المميكنة). اترفع منهم <b>${i.done.length} من ${i.players.length}</b>.</div>
       ${i.players.map((p,k) => { const d = i.done.includes(k), u = C.up[k];
         return `<div class="certrow"><div><b>${k+1}. ${esc(p.name)}</b> <small class="h">${esc(p.year)}</small></div>
-        <label class="upl ${d?"done":""}">${u==="busy"?`جاري الرفع<span class="spin" style="border-top-color:var(--gold)"></span>`:d?"✓ اترفعت — تغيير":"📷 ارفع الشهادة"}<input type="file" accept="image/*" data-cert="${k}" ${u==="busy"?"disabled":""}></label></div>`; }).join("")}
+        <label class="upl ${d?"done":""}">${u==="busy"?`جاري الرفع<span class="spin" style="border-top-color:var(--gold)"></span>`:d?"✓ شهادة الميلاد اترفعت — تغيير":"📷 ارفع شهادة الميلاد"}<input type="file" accept="image/*" data-cert="${k}" ${u==="busy"?"disabled":""}></label></div>`; }).join("")}
       ${i.done.length >= i.players.length ? `<div class="msg w" style="background:#0d2b1e;border-color:#1f8f4e;color:#bdf5d6">✓ كل الشهادات اترفعت. شكراً!</div>` : ""}`}
     ${C.err?`<div class="msg e">${esc(C.err)}</div>`:""}
     <button class="btn ghost" id="cOut">دخول بكود تاني</button></div>`;
