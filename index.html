@@ -106,6 +106,11 @@ input.err,select.err{border-color:var(--bad)}
 .spin{display:inline-block;width:18px;height:18px;border:3px solid rgba(0,0,0,.2);border-top-color:#1d1400;border-radius:50%;animation:s 0.8s linear infinite;vertical-align:-3px;margin-inline-start:8px}
 @keyframes s{to{transform:rotate(360deg)}}
 .hide{display:none!important}
+.certrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:14.5px;flex-wrap:wrap}
+.upl{background:#0a1a30;border:1px solid var(--gold3);color:var(--gold2);border-radius:10px;padding:8px 12px;font-size:13.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.upl.done{border-color:#1f8f4e;color:#bdf5d6;background:#0d2b1e}.upl input{display:none}
+.certlb{justify-content:flex-start;overflow-y:auto}.certbox{background:var(--navy2);border:1px solid var(--line);border-radius:14px;padding:14px;width:100%;max-width:520px;color:var(--ink);font-size:14px}
+.certimg img{max-width:100%;max-height:260px;object-fit:contain;border-radius:8px;margin-top:6px;display:block}.certimg{width:100%}
 .deadline{text-align:center;font-size:14px;color:var(--gold2);background:#2a2008;border:1px solid var(--gold3);border-radius:12px;padding:8px;margin:-4px 0 12px}
 .wai{width:1.15em;height:1.15em;vertical-align:-.2em;margin-inline-end:4px}.help .wai{width:22px;height:22px;color:#25d366;vertical-align:-6px}
 .help{display:block;text-align:center;margin-top:16px;padding:12px;border-radius:12px;background:#0d2b1e;border:1px solid #1f8f4e;color:#bdf5d6;text-decoration:none;font-size:14.5px;font-weight:700}
@@ -206,10 +211,23 @@ const demo = {
   adminData(pw){
     if (pw !== "1234") throw new Error("كلمة السر غلط");
     if (!demoDB.seeded){ demoDB.seeded = true; seedDemo(); }
-    return { rows: demoDB.rows.map(r => ({...r, receipt: undefined, hasReceipt: !!r.receipt})), draws: demoDB.draws };
+    return { rows: demoDB.rows.map(r => ({...r, receipt: undefined, hasReceipt: !!r.receipt, certs: Object.keys(r.certMap||{}).map(Number)})), draws: demoDB.draws };
   },
   saveDraw(pw, t, d){ demoDB.draws[t] = d; return true; },
   receipt(pw, row){ return demoDB.rows.find(r => r.row === row).receipt; },
+  certLookup(code, phone){
+    if (!demoDB.seeded){ demoDB.seeded = true; seedDemo(); }
+    const r = demoDB.rows.find(x => x.code.toUpperCase() === String(code).trim().toUpperCase());
+    if (!r || toEn(r.phone) !== toEn(phone)) throw new Error("الكود أو رقم الموبايل مش مظبوط.");
+    return { code:r.code, team:r.team, t:r.t, status:r.status, players:r.players, done:Object.keys(r.certMap||{}).map(Number) };
+  },
+  uploadCert(code, phone, idx, data){
+    const r = demoDB.rows.find(x => x.code.toUpperCase() === String(code).trim().toUpperCase());
+    if (!r || toEn(r.phone) !== toEn(phone)) throw new Error("الكود أو رقم الموبايل مش مظبوط.");
+    if (r.status !== "مؤكد") throw new Error("لازم الإدارة تأكد الدفع الأول.");
+    (r.certMap = r.certMap || {})[idx] = data; return Object.keys(r.certMap).map(Number);
+  },
+  certImage(pw, row, idx){ return demoDB.rows.find(r => r.row === row).certMap[idx]; },
   setStatus(pw, row, code, status){ const r = demoDB.rows.find(r => r.row === row && r.code === code); r.status = status; return true; }
 };
 function fakeReceipt(team, amt){
@@ -220,6 +238,12 @@ function fakeReceipt(team, amt){
   g.fillStyle = "#222"; g.font = "bold 40px sans-serif"; g.fillText(amt + " EGP", 180, 280);
   g.font = "18px sans-serif"; g.fillStyle = "#666"; g.fillText("To: " + INSTAPAY, 180, 330); g.fillText("صورة تجريبية", 180, 380);
   return c.toDataURL("image/jpeg", .8);
+}
+function fakeCert(){
+  const c = document.createElement("canvas"); c.width = 420; c.height = 300; const g = c.getContext("2d");
+  g.fillStyle = "#f7f3e8"; g.fillRect(0,0,420,300); g.strokeStyle = "#8a6d2b"; g.lineWidth = 6; g.strokeRect(10,10,400,280);
+  g.fillStyle = "#333"; g.font = "bold 22px sans-serif"; g.textAlign = "center"; g.fillText("شهادة ميلاد", 210, 70);
+  g.font = "16px sans-serif"; g.fillStyle = "#777"; g.fillText("صورة تجريبية", 210, 160); return c.toDataURL("image/jpeg", .7);
 }
 function seedDemo(){
   const first = ["يوسف","كيرلس","مارك","بيشوي","أندرو","فادي","عمر","زياد","مالك","آدم","يحيى","مينا","جورج","كريم","سيف","حمزة","بولا","ديفيد","مازن","علي"];
@@ -232,6 +256,7 @@ function seedDemo(){
     players:P(t,n), price:PRICE, senderName:coach, senderPhone:phone, receipt:fakeReceipt(team, PRICE), status, note:"" });
   const C = "مؤكد", W = "قيد المراجعة";
   add("prim","نسور المنشية","كنيسة","مارجرجس","مينا عادل","01012345678",6,C);
+  demoDB.rows[demoDB.rows.length-1].certMap = { 0: fakeCert(), 1: fakeCert(), 2: fakeCert(), 3: fakeCert() };
   add("prim","برشلونة الصغير","أكاديمية","كابتن سبورت","أحمد سمير","01198765432",5,W);
   add("prim","أسود سموحة","مدرسة","سان مارك","كريم فؤاد","01022334455",8,C);
   add("prim","نجوم العصافرة","فريق مستقل","","هاني رزق","01233445566",6,C);
@@ -270,7 +295,7 @@ function adminView(){
   const stat = (st,l,c) => `<button class="tile ${A.st===st?"on":""}" data-ast="${st}"><b style="color:${c}">${st==="money"?money:cnt(st)}</b><span>${l}</span></button>`;
   const card = r => {
     const pl = r.players || [];
-    const wa = `https://wa.me/2${toEn(r.phone)}?text=${encodeURIComponent(`أهلاً كابتن ${r.manager}، تم تأكيد تسجيل فريق ${r.team} في ${T[r.t].name} — Golden Boot Cup ⚽\nكود التسجيل: ${r.code}\n\nبرجاء إرسال صورة شهادة ميلاد لكل ${r.t==="girls"?"لاعبة":"لاعب"} هنا على واتساب.`)}`;
+    const wa = `https://wa.me/2${toEn(r.phone)}?text=${encodeURIComponent(`أهلاً كابتن ${r.manager}، تم تأكيد تسجيل فريق ${r.team} في ${T[r.t].name} — Golden Boot Cup ⚽\nكود التسجيل: ${r.code}\n\nبرجاء رفع صورة شهادة ميلاد لكل ${r.t==="girls"?"لاعبة":"لاعب"} من اللينك ده:\n${certLink(r.code)}`)}`;
     const sc = r.status==="مؤكد"?"ok":r.status==="مرفوض"?"no":"wait";
     return `<div class="acard ${sc}">
       <div class="ah"><div><div class="t">${esc(r.team)}</div><div class="s">${esc(r.code)} · ${tn(r.t)} · ${esc(r.date)}</div></div><span class="st ${sc}">${esc(r.status)}</span></div>
@@ -282,6 +307,7 @@ function adminView(){
           <div><span class="h">تابع:</span> ${esc(r.affilType)}${r.affilName?` — ${esc(r.affilName)}`:""}</div>
           <div><span class="h">المدرب:</span> ${esc(r.coach)}${r.manager!==r.coach?` · <span class="h">المسؤول:</span> ${esc(r.manager)}`:""}</div>
           <div><span class="h">موبايل:</span> <span dir="ltr">${esc(r.phone)}</span></div>
+          <div><span class="h">شهادات الميلاد:</span> <b style="color:${(r.certs||[]).length>=pl.length&&pl.length?"var(--ok)":"var(--gold2)"}">${(r.certs||[]).length} من ${pl.length}</b>${(r.certs||[]).length?` <button class="mini" data-certs="${r.row}" style="margin:0 6px;padding:4px 10px">عرض</button>`:""}</div>
         </div>
       </div>
       <details><summary>${pl.length} ${r.t==="girls"?"لاعبات":"لاعبين"}</summary><ol class="pls">${pl.map((p,i)=>`<li>${esc(p.name)} <small>${esc(p.year)}</small>${i===0?" 🧤":i>=5?" <small>(احتياطي)</small>":""}</li>`).join("")}</ol></details>
@@ -412,9 +438,9 @@ async function exportXlsx(){
   keys.forEach(k => { const r = A.rows.filter(x => x.t === k), c = r.filter(x => x.status === "مؤكد");
     sum.push([T[k].name, c.length, r.filter(x=>x.status==="قيد المراجعة").length, r.filter(x=>x.status==="مرفوض").length, r.length, c.reduce((a,x)=>a+Number(x.price),0), c.reduce((a,x)=>a+(x.players||[]).length,0)]); });
   sheet("ملخص", sum, [22,10,14,10,14,18,20]);
-  const tm = [["الكود","البطولة","المجموعة","اسم الفريق","تابع لـ","اسم الجهة","المدرب","المسؤول","موبايل","عدد اللاعبين","المبلغ (ج)","الحالة","صاحب التحويل","رقم التحويل","تاريخ التسجيل"]];
-  A.rows.filter(r => keys.includes(r.t)).forEach(r => tm.push([r.code, T[r.t].short, groupOf(r.t, r.code), r.team, r.affilType, r.affilName||"", r.coach, r.manager, r.phone, (r.players||[]).length, Number(r.price), r.status, r.senderName, r.senderPhone, r.date]));
-  sheet("الفرق", tm, [9,13,9,22,16,22,18,18,14,11,10,13,18,14,16]);
+  const tm = [["الكود","البطولة","المجموعة","اسم الفريق","تابع لـ","اسم الجهة","المدرب","المسؤول","موبايل","عدد اللاعبين","المبلغ (ج)","الحالة","صاحب التحويل","رقم التحويل","تاريخ التسجيل","شهادات الميلاد"]];
+  A.rows.filter(r => keys.includes(r.t)).forEach(r => tm.push([r.code, T[r.t].short, groupOf(r.t, r.code), r.team, r.affilType, r.affilName||"", r.coach, r.manager, r.phone, (r.players||[]).length, Number(r.price), r.status, r.senderName, r.senderPhone, r.date, `${(r.certs||[]).length} من ${(r.players||[]).length}`]));
+  sheet("الفرق", tm, [9,13,9,22,16,22,18,18,14,11,10,13,18,14,16,14]);
   const pl = [["البطولة","الكود","الفريق","الحالة","رقم","اسم اللاعب","سنة الميلاد","المركز"]];
   A.rows.filter(r => keys.includes(r.t) && r.status !== "مرفوض").forEach(r => (r.players||[]).forEach((p,i) => pl.push([T[r.t].short, r.code, r.team, r.status, i+1, p.name, Number(p.year), role(i)])));
   sheet("اللاعبين", pl, [13,9,22,13,6,26,11,12]);
@@ -479,6 +505,17 @@ async function exportPdf(){
   } finally { host.remove(); }
 }
 
+/* عرض شهادات الميلاد في لوحة الإدارة */
+function openCerts(row){
+  const r = A.rows.find(x => x.row === row); if (!r) return;
+  const o = document.createElement("div"); o.className = "lb certlb";
+  o.innerHTML = `<div class="certbox"><div class="ah"><div><div class="t">${esc(r.team)}</div><div class="s">شهادات الميلاد · ${esc(r.code)}</div></div><button class="mini" data-x>إغلاق ✕</button></div>
+    ${(r.players||[]).map((p,i) => `<div class="certrow"><div><b>${i+1}. ${esc(p.name)}</b> <small class="h">${esc(p.year)}</small></div>
+      ${(r.certs||[]).includes(i) ? `<div class="certimg" data-ci="${i}"><span class="spin" style="border-top-color:var(--gold)"></span></div>` : `<div class="h" style="font-size:13px">لسه ماترفعتش</div>`}</div>`).join("")}</div>`;
+  document.body.appendChild(o);
+  o.querySelector("[data-x]").onclick = () => o.remove();
+  (r.certs||[]).forEach(i => api("certImage", A.pw, row, i).then(d => { const el = o.querySelector(`[data-ci="${i}"]`); if (el) el.innerHTML = `<img src="${d}" alt="">`; }).catch(() => { const el = o.querySelector(`[data-ci="${i}"]`); if (el) el.textContent = "ماقدرش يفتح الصورة"; }));
+}
 async function adminLoad(){
   A.busy = true; A.err = null; render();
   try{ const d = await api("adminData", A.pw); A.rows = d.rows; A.draws = d.draws || {}; }catch(e){ A.err = String(e).replace(/^Error:\s*/,""); }
@@ -500,6 +537,7 @@ function bindAdmin(){
   document.querySelectorAll("[data-ast]").forEach(b => b.onclick = () => { const v = b.dataset.ast; A.st = (v==="money"||A.st===v) ? "all" : v; render(); });
   document.querySelectorAll("[data-rc]").forEach(b => b.onclick = () => { const d = A.imgs[b.dataset.rc]; if (d){ A.big = d; render(); } });
   const lb = $("#lb"); if (lb) lb.onclick = () => { A.big = null; render(); };
+  document.querySelectorAll("[data-certs]").forEach(b => b.onclick = () => openCerts(+b.dataset.certs));
   document.querySelectorAll("[data-set]").forEach(b => b.onclick = async () => {
     const [row, code, st] = b.dataset.set.split("|");
     b.disabled = true; b.textContent = "...";
@@ -534,10 +572,11 @@ function render(){
   else if (S.view === "pay") h += pay(t);
   else if (S.view === "done") h += done(t);
   else if (S.view === "admin") h += adminView();
+  else if (S.view === "certs") h += certsView();
   if (S.view !== "admin") h += waHelp();
   h += `<div class="foot">Organized by TIKI TAKA ACADEMY</div>`;
   a.innerHTML = h;
-  bind(); if (S.view === "admin") bindAdmin();
+  bind(); if (S.view === "admin") bindAdmin(); if (S.view === "certs") bindCerts();
 }
 
 function home(){
@@ -562,7 +601,8 @@ function home(){
     <div class="divider"></div>
     <p class="lead">بطولة للبنين وبطولة للبنات — للأكاديميات والمدارس والكنائس والمراكز الرياضية والفرق المستقلة.</p>
     ${isClosed() ? `<div class="msg e" style="text-align:center">التسجيل اتقفل. آخر ميعاد كان ${DEADLINE_TXT}.</div>` : `<div class="deadline">⏳ آخر ميعاد للتسجيل: <b>${DEADLINE_TXT}</b></div><p class="lead">اختار البطولة اللي عايز تسجّل فيها:</p>`}
-    <div class="cards">${card("prim")}${card("prep")}${card("girls")}</div>`;
+    <div class="cards">${card("prim")}${card("prep")}${card("girls")}</div>
+    <button class="btn ghost" data-go="certs">📄 رفع شهادات الميلاد (بعد تأكيد الدفع)</button>`;
 }
 
 function head(t, step){
@@ -632,7 +672,7 @@ function terms(t){
       <li>لو اعتذر <b>بعد أسبوع</b> من تاريخ التسجيل: الاشتراك مش بيرجع.</li>
     </ul>
     <h3 class="sec">📄 شهادات الميلاد</h3>
-    <ul class="terms"><li>بعد التسجيل والدفع، الإدارة هتطلب صورة شهادة ميلاد لكل ${t.girls?"لاعبة":"لاعب"} للتأكد من السن.</li></ul>
+    <ul class="terms"><li>بعد ما الإدارة تأكد دفع الاشتراك، مسؤول الفريق بيرفع صورة شهادة ميلاد لكل ${t.girls?"لاعبة":"لاعب"} من صفحة «رفع شهادات الميلاد»، بكود التسجيل ورقم الموبايل.</li></ul>
 
     <div class="msg ${early>0?"w":"e"}">${early>0?"🔥 ":""}${offerLine(early)}${slots(early)}${early===0?`<br>الاشتراك دلوقتي ${fmt(PRICE)} جنيه.`:""}</div>
     ${prizes(t)}
@@ -732,12 +772,55 @@ function done(t){
     <div class="lbl" style="color:var(--mute);margin-top:14px;font-size:13px">كود التسجيل (احتفظ بيه)</div>
     <div class="code gold">${esc(r.code)}</div>
     ${diff ? `<div class="msg w">أماكن العرض المبكر خلصت قبل ما طلبك يوصل، فالاشتراك ${fmt(PRICE)} جنيه. الإدارة هتتواصل معاك لتحويل الفرق (${fmt(PRICE-EARLY_PRICE)} جنيه).</div>` : ""}
-    <div class="note" style="text-align:right">طلبك دلوقتي <b>قيد المراجعة</b>. بعد ما الإدارة تتأكد من التحويل هيوصلك تأكيد على واتساب على رقم <span dir="ltr">${esc(S.form.phone)}</span>، ومعاه طلب صور شهادات الميلاد.<br>لو حبيت تعتذر، الاشتراك بيرجع لو الاعتذار خلال أسبوع من النهارده.</div>
+    <div class="note" style="text-align:right">طلبك دلوقتي <b>قيد المراجعة</b>. بعد ما الإدارة تتأكد من التحويل هيوصلك تأكيد على واتساب على رقم <span dir="ltr">${esc(S.form.phone)}</span>، ومعاه لينك ترفع منه شهادات الميلاد.<br>لو حبيت تعتذر، الاشتراك بيرجع لو الاعتذار خلال أسبوع من النهارده.</div>
     <button class="btn ghost" data-go="home">الرجوع للصفحة الرئيسية</button>
   </div>`;
 }
 
 /* ===================== التفاعل ===================== */
+/* ---------- صفحة رفع شهادات الميلاد ---------- */
+const certLink = code => `${location.origin}${location.pathname}?certs&code=${encodeURIComponent(code)}`;
+let C = { code:"", phone:"", info:null, err:null, busy:false, up:{} };
+function certsView(){
+  const back = `<button class="back" data-go="home">→ رجوع</button>`;
+  if (!C.info) return back + `<div class="panel"><h3 class="sec" style="margin-top:0">📄 رفع شهادات الميلاد</h3>
+    <div class="note" style="margin-top:0">الرفع متاح بعد ما الإدارة تأكد دفع الاشتراك. ادخل بكود التسجيل اللي خدته (زي P-001) ورقم موبايل المسؤول اللي سجّلت بيه.</div>
+    <label class="f">كود التسجيل</label><input type="text" id="cCode" dir="ltr" value="${esc(C.code)}" placeholder="P-001" style="text-transform:uppercase">
+    <label class="f">رقم موبايل المسؤول</label><input type="tel" id="cPhone" inputmode="numeric" dir="ltr" value="${esc(C.phone)}" placeholder="01xxxxxxxxx">
+    ${!LIVE?`<div class="sub" style="margin-top:8px">للتجربة: الكود P-001 والرقم 01012345678</div>`:""}
+    ${C.err?`<div class="msg e">${esc(C.err)}</div>`:""}
+    <button class="btn" id="cGo" ${C.busy?"disabled":""}>${C.busy?`جاري الدخول<span class="spin"></span>`:"دخول"}</button></div>`;
+  const i = C.info, t = T[i.t], ok = i.status === "مؤكد";
+  return back + `<div class="panel">
+    <div class="bar"><img src="${IMG[t.logo]}" alt=""><div><div class="t">${esc(i.team)}</div><div class="s">${t.name} · ${esc(i.code)}</div></div></div>
+    ${!ok ? `<div class="msg ${i.status==="مرفوض"?"e":"w"}">${i.status==="مرفوض" ? "طلب التسجيل ده اترفض. كلّم الإدارة على واتساب." : "الإدارة لسه بتراجع التحويل. أول ما يتأكد هتقدر ترفع الشهادات من هنا."}</div>` :
+      `<div class="note" style="margin-top:0">ارفع صورة واضحة لشهادة ميلاد كل ${t.girls?"لاعبة":"لاعب"}. اترفع منهم <b>${i.done.length} من ${i.players.length}</b>.</div>
+      ${i.players.map((p,k) => { const d = i.done.includes(k), u = C.up[k];
+        return `<div class="certrow"><div><b>${k+1}. ${esc(p.name)}</b> <small class="h">${esc(p.year)}</small></div>
+        <label class="upl ${d?"done":""}">${u==="busy"?`جاري الرفع<span class="spin" style="border-top-color:var(--gold)"></span>`:d?"✓ اترفعت — تغيير":"📷 ارفع الشهادة"}<input type="file" accept="image/*" data-cert="${k}" ${u==="busy"?"disabled":""}></label></div>`; }).join("")}
+      ${i.done.length >= i.players.length ? `<div class="msg w" style="background:#0d2b1e;border-color:#1f8f4e;color:#bdf5d6">✓ كل الشهادات اترفعت. شكراً!</div>` : ""}`}
+    ${C.err?`<div class="msg e">${esc(C.err)}</div>`:""}
+    <button class="btn ghost" id="cOut">دخول بكود تاني</button></div>`;
+}
+async function certLogin(){
+  C.code = ($("#cCode").value || "").trim().toUpperCase(); C.phone = toEn($("#cPhone").value);
+  if (!C.code || !phoneOk(C.phone)){ C.err = "اكتب كود التسجيل ورقم الموبايل صح."; return render(); }
+  C.busy = true; C.err = null; render();
+  try{ C.info = await api("certLookup", C.code, C.phone); }catch(e){ C.err = String(e.message||e).replace(/^Error:\s*/,""); }
+  C.busy = false; render();
+}
+function bindCerts(){
+  const g = $("#cGo"); if (g) g.onclick = certLogin;
+  const cp = $("#cPhone"); if (cp) cp.onkeydown = e => { if (e.key === "Enter") certLogin(); };
+  const out = $("#cOut"); if (out) out.onclick = () => { C.info = null; C.err = null; render(); };
+  document.querySelectorAll("[data-cert]").forEach(inp => inp.onchange = async () => {
+    const k = +inp.dataset.cert, f = inp.files[0]; if (!f) return;
+    C.up[k] = "busy"; C.err = null; render();
+    try{ const data = await shrink(f); C.info.done = await api("uploadCert", C.info.code, C.phone, k, data); }
+    catch(e){ C.err = "الصورة ماترفعتش: " + String(e.message||e).replace(/^Error:\s*/,""); }
+    delete C.up[k]; render();
+  });
+}
 function bind(){
   document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => {
     if (S.t !== b.dataset.t){ S.t = b.dataset.t; S.agreed = false; S.form = newForm(); S.receipt = null; }
@@ -836,6 +919,7 @@ const DEMO_START = "";
 function openAdmin(){ S.view = "admin"; render(); }
 /* السيرفر بيحط "admin" هنا لو اللينك فيه ?admin */
 if (DEMO_START === "admin" || /[?&]admin\b/.test(location.search) || location.hash === "#admin") openAdmin();
+else if (/[?&]certs\b/.test(location.search)){ const m = location.search.match(/[?&]code=([^&]+)/); if (m) C.code = decodeURIComponent(m[1]); S.view = "certs"; render(); }
 else { render(); refresh(); }
 </script>
 </body>
